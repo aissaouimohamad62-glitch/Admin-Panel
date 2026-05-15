@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl" id="main-html">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>إدارة مطعم عيساوي | Admin Panel</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;700;900&family=Playfair+Display:wght@700&display=swap');
+        
+        :root {
+            --gold: #D4AF37;
+            --dark-bg: #0a0a0a;
+            --card-dark: #141414;
+        }
+
+        body { font-family: 'Cairo', sans-serif; transition: background-color 0.3s; }
+        .font-luxury { font-family: 'Playfair Display', serif; }
+        
+        .sidebar { background-color: var(--dark-bg); color: white; border-left: 2px solid var(--gold); }
+        .gold-gradient {
+            background: linear-gradient(45deg, #D4AF37, #FBF5B7, #D4AF37);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .glass { background: rgba(255, 255, 255, 0.9); backdrop-filter: blur(10px); }
+        .dark .glass { background: rgba(10, 10, 10, 0.8); }
+
+        .status-pending { border-right: 5px solid #ef4444; }
+        .status-preparing { border-right: 5px solid #f59e0b; }
+        .status-ready { border-right: 5px solid #10b981; }
+
+        /* Custom Modal Style */
+        #custom-modal { display: none; }
+        .modal-active { display: flex !important; }
+
+        /* Animations */
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        .animate-fade { animation: fadeIn 0.4s ease-out forwards; }
+    </style>
+</head>
+<body class="bg-gray-100 dark:bg-[#0a0a0a] text-gray-800 dark:text-gray-100 flex h-screen overflow-hidden">
+
+    <!-- Sidebar -->
+    <aside class="w-72 sidebar p-6 flex flex-col hidden lg:flex h-full shadow-2xl z-50">
+        <div class="text-center mb-10">
+            <i class="fas fa-crown text-4xl text-[#D4AF37] mb-2 drop-shadow-md"></i>
+            <h2 class="text-2xl font-bold gold-gradient font-luxury tracking-widest">AISSAOUI</h2>
+            <p class="text-[10px] uppercase tracking-[0.2em] text-gray-500">Premium Management</p>
+        </div>
+
+        <nav class="space-y-3 flex-1">
+            <button onclick="showSection('orders')" id="nav-orders" class="w-full text-right p-4 rounded-xl flex items-center gap-3 bg-[#D4AF37]/20 text-[#D4AF37] font-bold transition-all border border-[#D4AF37]/30">
+                <i class="fas fa-receipt w-6 text-center"></i> 
+                <span class="lang-orders-btn">طلبات الطاولات</span>
+            </button>
+            <button onclick="showSection('bookings')" id="nav-bookings" class="w-full text-right p-4 rounded-xl flex items-center gap-3 hover:bg-white/5 transition-all text-gray-400">
+                <i class="fas fa-calendar-check w-6 text-center"></i> 
+                <span class="lang-bookings-btn">الحجوزات المسبقة</span>
+            </button>
+        </nav>
+
+        <div class="mt-auto space-y-4 pt-6 border-t border-gray-800">
+            <button onclick="openModal('clearAll')" class="w-full text-red-400 hover:bg-red-500/10 flex items-center gap-3 p-4 rounded-xl transition-all border border-red-500/20">
+                <i class="fas fa-trash-alt"></i> 
+                <span class="lang-reset">تصفير النظام</span>
+            </button>
+        </div>
+    </aside>
+
+    <main class="flex-1 flex flex-col min-w-0 overflow-hidden relative">
+        
+        <!-- Header / Navbar -->
+        <header class="glass sticky top-0 z-40 border-b border-gray-200 dark:border-gray-800 px-6 py-4 flex justify-between items-center shadow-sm">
+            <div class="flex items-center gap-4">
+                <button class="lg:hidden text-[#D4AF37] text-2xl"><i class="fas fa-bars"></i></button>
+                <div>
+                    <h1 id="page-title" class="text-xl md:text-2xl font-black text-gray-900 dark:text-white">طلبات الطاولات الحالية</h1>
+                    <p id="update-timer" class="text-[10px] text-gray-500 font-bold uppercase tracking-wider">Loading data...</p>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-2 md:gap-4">
+                <button onclick="toggleLanguage()" class="bg-gray-200 dark:bg-white/5 px-3 py-1.5 rounded-full text-xs font-bold hover:bg-[#D4AF37]/20 transition border border-transparent hover:border-[#D4AF37]/30">
+                    <i class="fas fa-globe text-[#D4AF37] mr-1"></i> <span id="lang-text">EN</span>
+                </button>
+                <button onclick="toggleTheme()" class="w-10 h-10 rounded-full bg-gray-200 dark:bg-white/5 flex items-center justify-center hover:text-[#D4AF37] transition">
+                    <i id="theme-icon" class="fas fa-moon"></i>
+                </button>
+            </div>
+        </header>
+
+        <!-- Content Container -->
+        <div class="flex-1 overflow-y-auto p-4 md:p-8 space-y-8 bg-gray-50 dark:bg-[#0d0d0d]">
+            
+            <!-- Quick Stats -->
+            <div id="stats-bar" class="grid grid-cols-2 md:grid-cols-4 gap-4">
+                <div class="bg-white dark:bg-[#141414] p-4 rounded-2xl border border-gray-200 dark:border-gray-800 shadow-sm">
+                    <p class="text-xs text-gray-500 mb-1 lang-stat-pending">قيد الانتظار</p>
+                    <div class="flex items-center justify-between">
+                        <span id="count-pending" class="text-2xl font-black text-red-500">0</span>
+                        <i class="fas fa-clock text-red-500/20 text-xl"></i>
+                    </div>
+                </div>
+                <div class="bg-white dark:bg-[#141414] p-4 rounded-2xl border border-gray-200 dark:border-gray-800 shadow-sm">
+                    <p class="text-xs text-gray-500 mb-1 lang-stat-prep">قيد التحضير</p>
+                    <div class="flex items-center justify-between">
+                        <span id="count-preparing" class="text-2xl font-black text-yellow-500">0</span>
+                        <i class="fas fa-fire text-yellow-500/20 text-xl"></i>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Orders Section -->
+            <section id="orders-section" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
+                <!-- Dynamic Content -->
+            </section>
+
+            <!-- Bookings Section -->
+            <section id="bookings-section" class="hidden grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
+                <!-- Dynamic Content -->
+            </section>
+
+            <!-- Empty State -->
+            <div id="empty-state" class="hidden flex flex-col items-center justify-center py-20 text-gray-400">
+                <div class="w-24 h-24 bg-gray-200 dark:bg-white/5 rounded-full flex items-center justify-center mb-6">
+                    <i class="fas fa-inbox text-4xl"></i>
+                </div>
+                <p class="text-xl font-bold lang-no-data">لا توجد بيانات لعرضها حالياً</p>
+            </div>
+        </div>
+
+        <!-- Footer -->
+        <footer class="p-4 bg-white dark:bg-[#0a0a0a] border-t border-gray-200 dark:border-gray-800 text-center text-[10px] text-gray-500">
+            &copy; 2026 AISSAOUI RESTAURANT - ADMIN CONTROL PANEL v2.1
+        </footer>
+    </main>
+
+    <!-- Custom Confirmation Modal -->
+    <div id="custom-modal" class="fixed inset-0 z-[100] items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
+        <div class="bg-white dark:bg-[#141414] w-full max-w-md rounded-3xl p-8 shadow-2xl border border-[#D4AF37]/20 scale-up">
+            <div class="text-[#D4AF37] text-4xl mb-4 text-center">
+                <i class="fas fa-exclamation-triangle"></i>
+            </div>
+            <h3 id="modal-title" class="text-2xl font-bold text-center mb-2">تأكيد الإجراء</h3>
+            <p id="modal-msg" class="text-gray-500 text-center mb-8 italic">هل أنت متأكد من تنفيذ هذه الخطوة؟</p>
+            <div class="flex gap-3">
+                <button onclick="closeModal()" class="flex-1 py-4 bg-gray-100 dark:bg-white/5 rounded-2xl font-bold hover:bg-gray-200 transition">إلغاء</button>
+                <button id="modal-confirm-btn" class="flex-1 py-4 bg-red-500 text-white rounded-2xl font-bold hover:bg-red-600 transition shadow-lg shadow-red-500/20">تأكيد الحذف</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // تكوين البيانات والمفاتيح (التوافق مع الصفحات الأخرى مهم جداً)
+        const KEY_ORDERS = 'restaurantOrders'; // المفتاح الموحد للطلبات
+        const KEY_BOOKINGS = 'restaurant_bookings'; // المفتاح الموحد للحجوزات
+        
+        let currentSection = 'orders';
+        let currentLang = 'ar';
+        let orders = [];
+        let bookings = [];
+
+        // الترجمات
+        const translations = {
+            ar: {
+                titleOrders: 'طلبات الطاولات الحالية',
+                titleBookings: 'الحجوزات المسبقة',
+                empty: 'لا توجد طلبات حالياً',
+                order: 'طلب',
+                table: 'طاولة',
+                total: 'الإجمالي',
+                startPrep: 'ابدأ التحضير',
+                markReady: 'جاهز للتقديم',
+                archive: 'أرشفة الطلب',
+                pending: 'انتظار',
+                prep: 'تحضير',
+                guest: 'شخص',
+                phone: 'الهاتف',
+                cancel: 'إلغاء الحجز'
+            },
+            en: {
+                titleOrders: 'Live Table Orders',
+                titleBookings: 'Advance Bookings',
+                empty: 'No active orders found',
+                order: 'Order',
+                table: 'Table',
+                total: 'Total',
+                startPrep: 'Start Prep',
+                markReady: 'Mark Ready',
+                archive: 'Archive Order',
+                pending: 'Pending',
+                prep: 'Preparing',
+                guest: 'Guests',
+                phone: 'Phone',
+                cancel: 'Cancel Booking'
+            }
+        };
+
+        // --- وظائف المزامنة والتحميل ---
+
+        function init() {
+            loadData();
+            render();
+            
+            // تحديث تلقائي كل 5 ثواني
+            setInterval(() => {
+                loadData();
+                render();
+                document.getElementById('update-timer').innerText = `LIVE SYNC: ${new Date().toLocaleTimeString()}`;
+            }, 5000);
+
+            // تفعيل الوضع الليلي بناءً على النظام
+            if (window.matchMedia('(prefers-color-scheme: dark)').matches) toggleTheme();
+        }
+
+        function loadData() {
+            orders = JSON.parse(localStorage.getItem(KEY_ORDERS)) || [];
+            bookings = JSON.parse(localStorage.getItem(KEY_BOOKINGS)) || [];
+        }
+
+        function saveOrders() {
+            localStorage.setItem(KEY_ORDERS, JSON.stringify(orders));
+        }
+
+        function saveBookings() {
+            localStorage.setItem(KEY_BOOKINGS, JSON.stringify(bookings));
+        }
+
+        // --- وظائف الواجهة ---
+
+        function showSection(section) {
+            currentSection = section;
+            const title = document.getElementById('page-title');
+            const navOrders = document.getElementById('nav-orders');
+            const navBookings = document.getElementById('nav-bookings');
+
+            // Reset Styles
+            [navOrders, navBookings].forEach(el => {
+                el.className = "w-full text-right p-4 rounded-xl flex items-center gap-3 hover:bg-white/5 transition-all text-gray-400";
+            });
+
+            if (section === 'orders') {
+                title.innerText = translations[currentLang].titleOrders;
+                navOrders.className = "w-full text-right p-4 rounded-xl flex items-center gap-3 bg-[#D4AF37]/20 text-[#D4AF37] font-bold transition-all border border-[#D4AF37]/30";
+                document.getElementById('orders-section').classList.remove('hidden');
+                document.getElementById('bookings-section').classList.add('hidden');
+            } else {
+                title.innerText = translations[currentLang].titleBookings;
+                navBookings.className = "w-full text-right p-4 rounded-xl flex items-center gap-3 bg-[#D4AF37]/20 text-[#D4AF37] font-bold transition-all border border-[#D4AF37]/30";
+                document.getElementById('orders-section').classList.add('hidden');
+                document.getElementById('bookings-section').classList.remove('hidden');
+            }
+            render();
+        }
+
+        function render() {
+            const ordersContainer = document.getElementById('orders-section');
+            const bookingsContainer = document.getElementById('bookings-section');
+            const emptyState = document.getElementById('empty-state');
+            
+            // Stats
+            document.getElementById('count-pending').innerText = orders.filter(o => o.status === 'pending').length;
+            document.getElementById('count-preparing').innerText = orders.filter(o => o.status === 'in_progress' || o.status === 'preparing').length;
+
+            if (currentSection === 'orders') {
+                if (orders.length === 0) {
+                    ordersContainer.innerHTML = '';
+                    emptyState.classList.remove('hidden');
+                } else {
+                    emptyState.classList.add('hidden');
+                    ordersContainer.innerHTML = orders.map((order, idx) => createOrderCard(order, idx)).join('');
+                }
+            } else {
+                if (bookings.length === 0) {
+                    bookingsContainer.innerHTML = '';
+                    emptyState.classList.remove('hidden');
+                } else {
+                    emptyState.classList.add('hidden');
+                    bookingsContainer.innerHTML = bookings.map((b, idx) => createBookingCard(b, idx)).join('');
+                }
+            }
+        }
+
+        function createOrderCard(order, index) {
+            const t = translations[currentLang];
+            let statusClass = 'status-pending';
+            let btn = `<button onclick="updateStatus(${index}, 'preparing')" class="w-full py-3 bg-yellow-500 hover:bg-yellow-600 text-black font-bold rounded-xl transition shadow-lg shadow-yellow-500/20">${t.startPrep}</button>`;
+            
+            if (order.status === 'preparing' || order.status === 'in_progress') {
+                statusClass = 'status-preparing';
+                btn = `<button onclick="updateStatus(${index}, 'ready')" class="w-full py-3 bg-green-500 hover:bg-green-600 text-white font-bold rounded-xl transition shadow-lg shadow-green-500/20">${t.markReady}</button>`;
+            } else if (order.status === 'ready' || order.status === 'completed') {
+                statusClass = 'status-ready';
+                btn = `<button onclick="openModal('deleteOrder', ${index})" class="w-full py-3 bg-gray-200 dark:bg-white/10 hover:bg-red-500 hover:text-white font-bold rounded-xl transition">${t.archive}</button>`;
+            }
+
+            const itemsHtml = order.items.map(item => `
+                <div class="flex justify-between text-sm py-1 border-b border-gray-100 dark:border-gray-800 last:border-0">
+                    <span class="font-bold">x${item.quantity} ${currentLang === 'ar' ? (item.titleAr || item.name) : (item.titleEn || item.name)}</span>
+                    <span class="text-gray-400 font-luxury">${item.price * item.quantity}</span>
+                </div>
+            `).join('');
+
+            return `
+                <div class="bg-white dark:bg-[#141414] rounded-2xl p-5 shadow-xl border border-gray-100 dark:border-gray-800 animate-fade ${statusClass}">
+                    <div class="flex justify-between items-start mb-4">
+                        <div class="flex items-center gap-3">
+                            <div class="w-12 h-12 bg-black text-[#D4AF37] rounded-full flex items-center justify-center font-luxury text-xl border border-[#D4AF37]/50">
+                                ${order.tableNumber || '?'}
+                            </div>
+                            <div>
+                                <h4 class="font-bold">${t.table} ${order.tableNumber}</h4>
+                                <p class="text-[10px] text-gray-400">${order.timestamp ? new Date(order.timestamp).toLocaleTimeString() : 'Just now'}</p>
+                            </div>
+                        </div>
+                        <span class="text-[10px] px-2 py-1 bg-gray-100 dark:bg-black rounded-full font-bold uppercase">${order.status || 'Pending'}</span>
+                    </div>
+                    <div class="bg-gray-50 dark:bg-[#0a0a0a] rounded-xl p-3 mb-4 max-h-48 overflow-y-auto">
+                        ${itemsHtml}
+                    </div>
+                    <div class="flex justify-between items-center mb-4 px-1">
+                        <span class="text-gray-400 text-xs">${t.total}</span>
+                        <span class="text-lg font-black text-[#D4AF37] font-luxury">${order.total} <small class="text-[10px]">DZD</small></span>
+                    </div>
+                    ${btn}
+                </div>
+            `;
+        }
+
+        function createBookingCard(b, index) {
+            const t = translations[currentLang];
+            return `
+                <div class="bg-white dark:bg-[#141414] rounded-2xl p-6 shadow-xl border-r-4 border-blue-500 animate-fade">
+                    <div class="flex justify-between items-center mb-4">
+                        <span class="px-2 py-1 bg-blue-100 text-blue-600 text-[10px] font-bold rounded-md uppercase">Advance Booking</span>
+                        <button onclick="openModal('deleteBooking', ${index})" class="text-gray-400 hover:text-red-500 transition"><i class="fas fa-times-circle"></i></button>
+                    </div>
+                    <h3 class="text-xl font-bold mb-4">${b.name}</h3>
+                    <div class="space-y-2 text-sm text-gray-500 mb-6">
+                        <p class="flex items-center gap-2"><i class="far fa-calendar-alt text-[#D4AF37] w-4"></i> ${b.date}</p>
+                        <p class="flex items-center gap-2"><i class="far fa-clock text-[#D4AF37] w-4"></i> ${b.time}</p>
+                        <p class="flex items-center gap-2"><i class="fas fa-users text-[#D4AF37] w-4"></i> ${b.guests} ${t.guest}</p>
+                        <p class="flex items-center gap-2"><i class="fas fa-phone-alt text-[#D4AF37] w-4"></i> <span dir="ltr">${b.phone}</span></p>
+                    </div>
+                    <button onclick="openModal('deleteBooking', ${index})" class="w-full py-2 border border-gray-200 dark:border-gray-800 rounded-lg text-xs font-bold hover:bg-red-500 hover:text-white transition">${t.cancel}</button>
+                </div>
+            `;
+        }
+
+        // --- وظائف التحكم في البيانات ---
+
+        function updateStatus(idx, newStatus) {
+            orders[idx].status = newStatus;
+            saveOrders();
+            render();
+        }
+
+        // --- نظام المودال المخصص (بدلاً من Confirm) ---
+
+        let modalAction = null;
+        let modalParam = null;
+
+        function openModal(action, param = null) {
+            modalAction = action;
+            modalParam = param;
+            const modal = document.getElementById('custom-modal');
+            const title = document.getElementById('modal-title');
+            const msg = document.getElementById('modal-msg');
+            const confirmBtn = document.getElementById('modal-confirm-btn');
+
+            if (action === 'clearAll') {
+                title.innerText = "تصفير النظام بالكامل";
+                msg.innerText = "هذا سيؤدي لحذف جميع الطلبات والحجوزات نهائياً. هل أنت متأكد؟";
+                confirmBtn.onclick = performClearAll;
+            } else if (action === 'deleteOrder') {
+                title.innerText = "أرشفة الطلب";
+                msg.innerText = "هل تم تسليم الطلب للزبون وتريد إزالته من الشاشة؟";
+                confirmBtn.onclick = performDeleteOrder;
+            } else if (action === 'deleteBooking') {
+                title.innerText = "إلغاء الحجز";
+                msg.innerText = "هل أنت متأكد من إلغاء هذا الحجز المسبق؟";
+                confirmBtn.onclick = performDeleteBooking;
+            }
+
+            modal.classList.add('modal-active');
+        }
+
+        function closeModal() {
+            document.getElementById('custom-modal').classList.remove('modal-active');
+        }
+
+        function performClearAll() {
+            localStorage.removeItem(KEY_ORDERS);
+            localStorage.removeItem(KEY_BOOKINGS);
+            loadData();
+            render();
+            closeModal();
+        }
+
+        function performDeleteOrder() {
+            orders.splice(modalParam, 1);
+            saveOrders();
+            render();
+            closeModal();
+        }
+
+        function performDeleteBooking() {
+            bookings.splice(modalParam, 1);
+            saveBookings();
+            render();
+            closeModal();
+        }
+
+        // --- أنظمة اللغات والثيم ---
+
+        function toggleLanguage() {
+            currentLang = currentLang === 'ar' ? 'en' : 'ar';
+            const html = document.getElementById('main-html');
+            const langText = document.getElementById('lang-text');
+            
+            html.dir = currentLang === 'ar' ? 'rtl' : 'ltr';
+            html.lang = currentLang;
+            langText.innerText = currentLang === 'ar' ? 'EN' : 'AR';
+            
+            showSection(currentSection);
+        }
+
+        function toggleTheme() {
+            const html = document.getElementById('main-html');
+            const icon = document.getElementById('theme-icon');
+            if (html.classList.contains('dark')) {
+                html.classList.remove('dark');
+                icon.className = 'fas fa-moon';
+            } else {
+                html.classList.add('dark');
+                icon.className = 'fas fa-sun';
+            }
+        }
+
+        // بدء التشغيل
+        window.onload = init;
+
+    </script>
+</body>
+</html>
